@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Micaela's Dashboard 🌸</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #fdf0f4;
+    font-family: 'Nunito', sans-serif;
+    min-height: 100vh;
+    color: #4a2535;
+  }
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #fbc8d8; border-radius: 10px; }
+  input:focus { border-color: #d4547e !important; box-shadow: 0 0 0 3px rgba(212,84,126,0.1); }
+  button:hover { filter: brightness(0.96); }
+  canvas { display: block; }
+  .fade-in { animation: fadeIn 0.5s ease both; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<script type="text/babel" src="components/PowerList.jsx"></script>
+<script type="text/babel" src="components/TodoList.jsx"></script>
+<script type="text/babel" src="components/CalendarWidget.jsx"></script>
+<script type="text/babel" src="components/GoalsTracker.jsx"></script>
+<script type="text/babel" src="components/HabitTracker.jsx"></script>
+<script type="text/babel" src="components/ChartsPanel.jsx"></script>
+
+<script type="text/babel">
+
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "name": "Micaela",
+  "affirmation": "I am lucky — opportunities flow to me ✨",
+  "mantra": "My art heals myself and others 🎨",
+  "accentColor": "#d4547e",
+  "bgColor": "#fdf0f4",
+  "city": "Chicago",
+  "clockSize": 44
+}/*EDITMODE-END*/;
+
+// ── Tweaks Panel ─────────────────────────────────────────────────────
+const DashTweaks = ({ tweaks, setTweaks }) => {
+  const update = (key, val) => {
+    setTweaks(prev => {
+      const next = { ...prev, [key]: val };
+      window.parent.postMessage({ type: "__edit_mode_set_keys", edits: { [key]: val } }, "*");
+      return next;
+    });
+  };
+  return (
+    <TweaksPanel onClose={() => window.parent.postMessage({ type: "__edit_mode_dismissed" }, "*")}>
+      <TweakSection label="Personal">
+        <TweakText    label="Your Name"    value={tweaks.name}        onChange={v => update("name", v)} />
+        <TweakText    label="Affirmation"  value={tweaks.affirmation} onChange={v => update("affirmation", v)} />
+        <TweakText    label="Mantra"       value={tweaks.mantra}      onChange={v => update("mantra", v)} />
+        <TweakText    label="City"         value={tweaks.city}        onChange={v => update("city", v)} />
+      </TweakSection>
+      <TweakSection label="Appearance">
+        <TweakColor   label="Accent Color" value={tweaks.accentColor} onChange={v => update("accentColor", v)} />
+        <TweakColor   label="Background"   value={tweaks.bgColor}     onChange={v => update("bgColor", v)} />
+        <TweakSlider  label="Clock Size"   value={tweaks.clockSize}   onChange={v => update("clockSize", v)} min={28} max={64} step={2} />
+      </TweakSection>
+    </TweaksPanel>
+  );
+};
+
+// ── Header ──────────────────────────────────────────────────────────
+const Header = ({ tweaks }) => {
+  const [time, setTime] = React.useState(new Date());
+  const [editCity, setEditCity] = React.useState(false);
+  const [cityInput, setCityInput] = React.useState(tweaks.city);
+  const [city, setCity] = React.useState(tweaks.city);
+  const [weather] = React.useState({ temp: "72°F", desc: "Partly Cloudy", icon: "⛅" });
+
+  React.useEffect(() => {
+    const t = setInterval(() => setTime(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  React.useEffect(() => { setCity(tweaks.city); setCityInput(tweaks.city); }, [tweaks.city]);
+
+  const hour = time.getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const greetEmoji = hour < 12 ? "🌸" : hour < 17 ? "☀️" : "🌙";
+  const dateStr = time.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  const timeStr = time.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+
+  const accent = tweaks.accentColor;
+
+  return (
+    <header style={{ ...hdrStyles.header, borderBottomColor: accent + "55" }}>
+      <div style={hdrStyles.left}>
+        <div style={hdrStyles.greeting}>{greeting}, {tweaks.name} {greetEmoji}</div>
+        <div style={hdrStyles.date}>{dateStr}</div>
+        <div style={{ ...hdrStyles.quote, color: accent }}>{tweaks.affirmation}</div>
+        <div style={hdrStyles.mantra}>{tweaks.mantra}</div>
+      </div>
+      <div style={hdrStyles.center}>
+        <div style={{ ...hdrStyles.clock, color: accent, fontSize: tweaks.clockSize }}>{timeStr}</div>
+      </div>
+      <div style={hdrStyles.right}>
+        <div style={{ ...hdrStyles.weatherCard, borderColor: accent + "44" }}>
+          <span style={hdrStyles.weatherIcon}>{weather.icon}</span>
+          <div>
+            <div style={hdrStyles.weatherTemp}>{weather.temp}</div>
+            <div style={hdrStyles.weatherDesc}>{weather.desc}</div>
+          </div>
+        </div>
+        <div style={hdrStyles.cityRow}>
+          {editCity ? (
+            <form onSubmit={e => { e.preventDefault(); setCity(cityInput); setEditCity(false); }} style={{ display: "flex", gap: 6 }}>
+              <input value={cityInput} onChange={e => setCityInput(e.target.value)} style={hdrStyles.cityInput} autoFocus />
+              <button type="submit" style={{ ...hdrStyles.citySave, background: accent }}>✓</button>
+            </form>
+          ) : (
+            <button onClick={() => setEditCity(true)} style={{ ...hdrStyles.cityBtn, color: accent }}>📍 {city}</button>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+};
+
+const hdrStyles = {
+  header: { background: "linear-gradient(135deg,#fff0f5 0%,#fde8f0 40%,#f7dce8 100%)", borderBottom: "1px solid #fbc8d8", padding: "24px 36px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24, position: "sticky", top: 0, zIndex: 100, boxShadow: "0 2px 20px rgba(180,80,110,0.07)" },
+  left: { display: "flex", flexDirection: "column", gap: 4 },
+  greeting: { fontSize: 28, fontWeight: 700, color: "#4a2535", fontFamily: "'Cormorant Garamond',serif", letterSpacing: 0.3, lineHeight: 1.2 },
+  date: { fontSize: 13, color: "#9b7282", fontFamily: "'Nunito',sans-serif" },
+  quote: { fontSize: 13, fontStyle: "italic", fontFamily: "'Cormorant Garamond',serif", marginTop: 2, fontWeight: 600 },
+  mantra: { fontSize: 12, color: "#9b7ec8", fontWeight: 700, fontFamily: "'Nunito',sans-serif", marginTop: 3, letterSpacing: 0.3 },
+  center: { flex: 1, display: "flex", justifyContent: "center" },
+  clock: { fontWeight: 700, fontFamily: "'Cormorant Garamond',serif", letterSpacing: 2, lineHeight: 1 },
+  right: { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 },
+  weatherCard: { display: "flex", alignItems: "center", gap: 10, background: "rgba(255,255,255,0.7)", borderRadius: 14, padding: "10px 16px", backdropFilter: "blur(8px)", border: "1px solid #fbc8d8" },
+  weatherIcon: { fontSize: 28 },
+  weatherTemp: { fontSize: 18, fontWeight: 800, color: "#4a2535", fontFamily: "'Nunito',sans-serif" },
+  weatherDesc: { fontSize: 11, color: "#9b7282", fontFamily: "'Nunito',sans-serif" },
+  cityRow: { display: "flex", alignItems: "center" },
+  cityBtn: { background: "none", border: "none", fontSize: 12, cursor: "pointer", fontFamily: "'Nunito',sans-serif", fontWeight: 700, padding: "4px 8px", borderRadius: 8 },
+  cityInput: { padding: "5px 10px", borderRadius: 8, border: "1.5px solid #fbc8d8", fontSize: 12, fontFamily: "'Nunito',sans-serif", color: "#4a2535", background: "#fff", outline: "none", width: 130 },
+  citySave: { padding: "5px 10px", borderRadius: 8, color: "#fff", border: "none", cursor: "pointer", fontSize: 13 },
+};
+
+// ── Dashboard Layout ─────────────────────────────────────────────────
+const Dashboard = () => {
+  const [tweaks, setTweaks] = React.useState(TWEAK_DEFAULTS);
+  const [showTweaks, setShowTweaks] = React.useState(false);
+
+  React.useEffect(() => {
+    const handler = (e) => {
+      if (e.data?.type === "__activate_edit_mode")   setShowTweaks(true);
+      if (e.data?.type === "__deactivate_edit_mode") setShowTweaks(false);
+    };
+    window.addEventListener("message", handler);
+    window.parent.postMessage({ type: "__edit_mode_available" }, "*");
+    return () => window.removeEventListener("message", handler);
+  }, []);
+
+  return (
+    <div style={{ ...dashStyles.root, background: tweaks.bgColor }}>
+      <Header tweaks={tweaks} />
+      <main style={dashStyles.main}>
+        <div style={dashStyles.grid}>
+          <div style={{ ...dashStyles.col, gridArea: "pl" }} className="fade-in">
+            <PowerList />
+          </div>
+          <div style={{ ...dashStyles.col, gridArea: "cal" }} className="fade-in">
+            <CalendarWidget />
+          </div>
+          <div style={{ ...dashStyles.col, gridArea: "charts" }} className="fade-in">
+            <ChartsPanel />
+          </div>
+          <div style={{ ...dashStyles.col, gridArea: "goals" }} className="fade-in">
+            <GoalsTracker />
+          </div>
+          <div style={{ ...dashStyles.col, gridArea: "habits" }} className="fade-in">
+            <HabitTracker />
+          </div>
+          <div style={{ ...dashStyles.col, gridArea: "todo" }} className="fade-in">
+            <TodoList />
+          </div>
+        </div>
+      </main>
+      <footer style={dashStyles.footer}>Made with 💕 for {tweaks.name} · {new Date().getFullYear()}</footer>
+      {showTweaks && <DashTweaks tweaks={tweaks} setTweaks={setTweaks} />}
+    </div>
+  );
+};
+
+const dashStyles = {
+  root: { minHeight: "100vh", display: "flex", flexDirection: "column", transition: "background 0.4s ease" },
+  main: { flex: 1, padding: "28px 32px", maxWidth: 1400, margin: "0 auto", width: "100%" },
+  grid: { display: "grid", gridTemplateColumns: "1.15fr 1fr 1fr", gridTemplateRows: "auto auto auto", gridTemplateAreas: `"pl cal charts" "goals habits charts" "todo todo charts"`, gap: 20, alignItems: "start" },
+  col: { display: "flex", flexDirection: "column", gap: 20 },
+  footer: { textAlign: "center", padding: "16px", fontSize: 12, color: "#c9829a", fontFamily: "'Nunito',sans-serif", borderTop: "1px solid #fde8ef" },
+};
+
+ReactDOM.createRoot(document.getElementById("root")).render(<Dashboard />);
+</script>
+</body>
+</html>
